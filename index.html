@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bruckner Painting — Four Rooms Model</title>
+  <style>
+    body { margin: 0; padding: 16px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    :root {
+      --color-text-primary: #1a1a1a;
+      --color-text-secondary: #6b6b6b;
+      --color-border-tertiary: #e0e0e0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --color-text-primary: #f0f0f0;
+        --color-text-secondary: #a0a0a0;
+        --color-border-tertiary: #333;
+      }
+      body { background: #121212; }
+    }
+
+    .fr-wrap { padding: 1rem 0; font-size: 14px; }
+    .fr-header { text-align: center; margin-bottom: 6px; }
+    .fr-title { font-size: 18px; font-weight: 500; color: var(--color-text-primary); margin: 0 0 2px; }
+    .fr-sub { font-size: 13px; color: var(--color-text-secondary); margin: 0 0 10px; }
+    .yr-badge { font-size: 20px; font-weight: 600; color: var(--color-text-primary); text-align: center; display: block; margin-bottom: 10px; letter-spacing: 0.03em; }
+    .fr-slider-row { display: flex; align-items: center; gap: 10px; margin: 0 0 20px; }
+    .fr-slider-row label { font-size: 13px; color: var(--color-text-secondary); white-space: nowrap; }
+    .fr-slider-row input { flex: 1; }
+    .fr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .room { border-radius: 12px; border: 0.5px solid transparent; padding: 14px 16px 16px; cursor: pointer; transition: box-shadow 0.15s ease; }
+    .room:hover { box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    .room.expanded { box-shadow: 0 3px 14px rgba(0,0,0,0.13); }
+    .room-label { font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 4px; }
+    .room-title { font-size: 14px; font-weight: 500; color: var(--color-text-primary); margin: 0 0 12px; }
+    .section-head { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .05em; color: var(--color-text-secondary); margin: 0 0 6px; }
+    .member { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+    .member-name { font-size: 13px; font-weight: 500; color: var(--color-text-primary); line-height: 1.3; }
+    .member-role { font-size: 12px; color: var(--color-text-secondary); line-height: 1.3; }
+    .divider { border: none; border-top: 0.5px solid var(--color-border-tertiary); margin: 10px 0; }
+    .note { font-size: 12px; color: var(--color-text-secondary); line-height: 1.6; padding-left: 12px; position: relative; margin-bottom: 1px; }
+    .note::before { content: '•'; position: absolute; left: 0; top: 0; }
+    .fr-legend { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 14px; }
+    .leg-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--color-text-secondary); }
+    .leg-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+    .room-extras { display: none; }
+    .room.expanded .room-extras { display: block; }
+    .expand-hint { font-size: 11px; color: var(--color-text-secondary); text-align: right; margin-top: 8px; opacity: 0.7; }
+    .room.expanded .expand-hint { display: none; }
+
+    .room.family    { background: #EAF7EE; border-color: #7CC99A; }
+    .room.ownership { background: #E8F2FC; border-color: #7AAED9; }
+    .room.mgmt      { background: #FEF6E4; border-color: #E5C66A; }
+    .room.business  { background: #F5ECF9; border-color: #C08DD0; }
+    .room.family    .room-label { color: #2A7D4F; }
+    .room.ownership .room-label { color: #1A5E9A; }
+    .room.mgmt      .room-label { color: #9A6B0A; }
+    .room.business  .room-label { color: #7B3FA0; }
+
+    @media (prefers-color-scheme: dark) {
+      .room.family    { background: #122A1A; border-color: #3E7A56; }
+      .room.ownership { background: #0E1E30; border-color: #2E5F8A; }
+      .room.mgmt      { background: #291D07; border-color: #8A6B20; }
+      .room.business  { background: #1E0F29; border-color: #7B3FA0; }
+      .room.family    .room-label { color: #6EC98A; }
+      .room.ownership .room-label { color: #6AAADA; }
+      .room.mgmt      .room-label { color: #D4A030; }
+      .room.business  .room-label { color: #C380E0; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="fr-wrap">
+  <div class="fr-header">
+    <p class="fr-title">Bruckner Painting — Four Rooms Model</p>
+    <p class="fr-sub">Family Business Governance · MGT 452-01 · Spring 2026</p>
+    <span class="yr-badge" id="yr-label">2026</span>
+  </div>
+
+  <div class="fr-slider-row">
+    <label>Present</label>
+    <input type="range" id="yr-slider" min="0" max="4" step="1" value="0">
+    <label>Future</label>
+  </div>
+
+  <div class="fr-grid">
+    <div class="room family" id="room-fam" onclick="toggleRoom('fam')">
+      <div class="room-label">Family room</div>
+      <div class="room-title">Relationships &amp; values</div>
+      <div class="section-head">Key people</div>
+      <div id="fam-members"></div>
+      <div class="expand-hint">Click to see more ↓</div>
+      <div class="room-extras">
+        <hr class="divider">
+        <div class="section-head">Responsibilities</div>
+        <div id="fam-resp"></div>
+        <hr class="divider">
+        <div class="section-head">Issues &amp; dynamics</div>
+        <div id="fam-issues"></div>
+      </div>
+    </div>
+
+    <div class="room ownership" id="room-own" onclick="toggleRoom('own')">
+      <div class="room-label">Ownership room</div>
+      <div class="room-title">Equity &amp; control</div>
+      <div class="section-head">Key people</div>
+      <div id="own-members"></div>
+      <div class="expand-hint">Click to see more ↓</div>
+      <div class="room-extras">
+        <hr class="divider">
+        <div class="section-head">Responsibilities</div>
+        <div id="own-resp"></div>
+        <hr class="divider">
+        <div class="section-head">Issues &amp; dynamics</div>
+        <div id="own-issues"></div>
+      </div>
+    </div>
+
+    <div class="room mgmt" id="room-mgmt" onclick="toggleRoom('mgmt')">
+      <div class="room-label">Management room</div>
+      <div class="room-title">Operations &amp; leadership</div>
+      <div class="section-head">Key people</div>
+      <div id="mgmt-members"></div>
+      <div class="expand-hint">Click to see more ↓</div>
+      <div class="room-extras">
+        <hr class="divider">
+        <div class="section-head">Responsibilities</div>
+        <div id="mgmt-resp"></div>
+        <hr class="divider">
+        <div class="section-head">Issues &amp; dynamics</div>
+        <div id="mgmt-issues"></div>
+      </div>
+    </div>
+
+    <div class="room business" id="room-biz" onclick="toggleRoom('biz')">
+      <div class="room-label">Business room</div>
+      <div class="room-title">Market &amp; strategy</div>
+      <div class="section-head">Key people</div>
+      <div id="biz-members"></div>
+      <div class="expand-hint">Click to see more ↓</div>
+      <div class="room-extras">
+        <hr class="divider">
+        <div class="section-head">Responsibilities</div>
+        <div id="biz-resp"></div>
+        <hr class="divider">
+        <div class="section-head">Issues &amp; dynamics</div>
+        <div id="biz-issues"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fr-legend">
+    <div class="leg-item"><div class="leg-dot" style="background:#E24B4A"></div>Chad Bruckner</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#378ADD"></div>Noah Bruckner</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#1D9E75"></div>Crew leaders</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#8E44AD"></div>Mrs. Bruckner</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#888780"></div>External / other</div>
+  </div>
+</div>
+
+<script>
+const STAGES = [
+  {
+    year: "2026",
+    fam: {
+      members: [
+        { name: "Chad Bruckner", role: "Founder and sole decision-maker", dot: "#E24B4A" },
+        { name: "Noah Bruckner", role: "Son, graduating SDSU May 2026", dot: "#378ADD" },
+        { name: "Mrs. Bruckner", role: "Wife, informal sounding board", dot: "#8E44AD" }
+      ],
+      resp: [
+        "Setting the tone and values for the business",
+        "Deciding whether and how Noah enters the business",
+        "Managing the overlap between family life and work"
+      ],
+      issues: [
+        "No formal family council or family employment policy exists",
+        "Work-life boundary is blurred as Chad is always on call",
+        "Succession is driven by family expectation, not a written plan"
+      ]
+    },
+    own: {
+      members: [
+        { name: "Chad Bruckner", role: "100% sole owner, sole proprietorship", dot: "#E24B4A" }
+      ],
+      resp: [
+        "Full legal and financial ownership of the business",
+        "All major decisions rest solely with Chad",
+        "Planning the future transfer of ownership to Noah"
+      ],
+      issues: [
+        "Sole proprietorship exposes personal assets to business liability",
+        "No shareholder agreement or buy-sell provisions in place",
+        "No written succession plan formalising Noah as future owner"
+      ]
+    },
+    mgmt: {
+      members: [
+        { name: "Chad Bruckner", role: "CEO, runs all day-to-day operations", dot: "#E24B4A" },
+        { name: "4 Crew Leaders", role: "Informal on-site supervisors", dot: "#1D9E75" }
+      ],
+      resp: [
+        "Chad handles estimating, client meetings, payroll, and invoicing",
+        "Crew leaders manage materials, on-site decisions, and client contact when Chad is absent",
+        "Hiring is handled informally through crew leader referrals"
+      ],
+      issues: [
+        "All management responsibility concentrated in Chad alone",
+        "No formal titles, org chart, or written role descriptions",
+        "Noah has no management role yet"
+      ]
+    },
+    biz: {
+      members: [
+        { name: "16 Crew Members", role: "4 crews of 4 painters", dot: "#1D9E75" },
+        { name: "5 Contractors", role: "Primary referral source, approx. 75% of revenue", dot: "#888780" },
+        { name: "Real estate agents", role: "Key client pipeline", dot: "#888780" }
+      ],
+      resp: [
+        "Delivering high-quality painting on luxury residential properties",
+        "Maintaining client relationships built on reputation and referrals",
+        "Operating across Los Altos, Palo Alto, Woodside, Saratoga, and Hillsboro"
+      ],
+      issues: [
+        "Business depends heavily on Chad's personal reputation and relationships",
+        "No formal growth or diversification strategy documented",
+        "Real estate market concentration creates revenue risk"
+      ]
+    }
+  },
+  {
+    year: "2027",
+    fam: {
+      members: [
+        { name: "Chad Bruckner", role: "Patriarch, actively mentoring Noah", dot: "#E24B4A" },
+        { name: "Noah Bruckner", role: "Son, working as crew painter", dot: "#378ADD" },
+        { name: "Mrs. Bruckner", role: "Wife, informal advisor", dot: "#8E44AD" }
+      ],
+      resp: [
+        "Supporting Noah's transition from student to crew member",
+        "Maintaining family cohesion as work and family overlap increases",
+        "Beginning to define expectations for Noah's role in the business"
+      ],
+      issues: [
+        "Father-son dynamic now active inside the workplace",
+        "Risk of personal relationship stress affecting work decisions",
+        "No family employment policy to guide Noah's entry"
+      ]
+    },
+    own: {
+      members: [
+        { name: "Chad Bruckner", role: "100% owner, now incorporated as S-Corp", dot: "#E24B4A" }
+      ],
+      resp: [
+        "Completing incorporation to protect personal assets",
+        "Drafting a written ownership succession outline naming Noah",
+        "Establishing clean business accounts separate from personal finances"
+      ],
+      issues: [
+        "No equity transferred yet, full ownership still with Chad",
+        "Succession is still informal despite incorporation",
+        "Buy-sell agreement not yet in place"
+      ]
+    },
+    mgmt: {
+      members: [
+        { name: "Chad Bruckner", role: "CEO, full operational control", dot: "#E24B4A" },
+        { name: "Noah Bruckner", role: "Crew painter, learning techniques and prep", dot: "#378ADD" },
+        { name: "4 Crew Leaders", role: "On-site supervisors", dot: "#1D9E75" }
+      ],
+      resp: [
+        "Noah rotates across all 4 crews to gain broad hands-on experience",
+        "Chad begins shadowing Noah on estimate and client visits",
+        "Quarterly leadership meetings introduced with crew leaders"
+      ],
+      issues: [
+        "Noah is in the business but holds no management authority",
+        "No formal titles or role boundaries defined yet",
+        "Risk of crew members being unsure how to treat Noah"
+      ]
+    },
+    biz: {
+      members: [
+        { name: "16 to 18 Crew Members", role: "Slight growth anticipated", dot: "#1D9E75" },
+        { name: "5 Contractors", role: "Continued referral base", dot: "#888780" },
+        { name: "Outside advisor", role: "Professional advisor added", dot: "#888780" }
+      ],
+      resp: [
+        "Maintaining pipeline and quality standards during Noah's onboarding",
+        "Outside advisor supports succession planning and financial structure",
+        "Noah begins building his own familiarity with clients"
+      ],
+      issues: [
+        "Growth must be managed carefully to avoid disruption during transition",
+        "Noah's presence on crews must not undermine existing crew leader authority",
+        "Advisor role needs clear scope to be effective"
+      ]
+    }
+  },
+  {
+    year: "2028",
+    fam: {
+      members: [
+        { name: "Chad Bruckner", role: "Patriarch, stepping back gradually", dot: "#E24B4A" },
+        { name: "Noah Bruckner", role: "Son, now client-facing and estimating", dot: "#378ADD" },
+        { name: "Mrs. Bruckner", role: "Wife, less frequent advisory role", dot: "#8E44AD" }
+      ],
+      resp: [
+        "Managing the emotional shift as Chad reduces his daily involvement",
+        "Ensuring clients are introduced to Noah as the next leader",
+        "Defining Chad's identity and role post-transition"
+      ],
+      issues: [
+        "Chad may struggle to relinquish control given his identity is tied to the business",
+        "Clients may resist dealing with Noah rather than Chad",
+        "No formal plan for Chad's post-exit role or income"
+      ]
+    },
+    own: {
+      members: [
+        { name: "Chad Bruckner", role: "Majority owner, S-Corp shares defined", dot: "#E24B4A" },
+        { name: "Noah Bruckner", role: "Minor equity stake, approx. 10 to 20%", dot: "#378ADD" }
+      ],
+      resp: [
+        "Executing initial equity transfer to Noah via buy-sell agreement",
+        "Formalising succession timeline through a shareholder agreement",
+        "Beginning estate planning for Chad and Mrs. Bruckner"
+      ],
+      issues: [
+        "Valuation of the business needed to structure fair equity transfer",
+        "No outside investors, keeping ownership entirely within the family",
+        "Estate plan must account for Mrs. Bruckner's financial security"
+      ]
+    },
+    mgmt: {
+      members: [
+        { name: "Chad Bruckner", role: "CEO, strategic oversight with reduced ops", dot: "#E24B4A" },
+        { name: "Noah Bruckner", role: "Operations manager, estimating and clients", dot: "#378ADD" },
+        { name: "4 Crew Leaders", role: "Formalised as site managers", dot: "#1D9E75" }
+      ],
+      resp: [
+        "Noah leads estimating independently, Chad reviews as needed",
+        "Crew leaders given formal manager titles and clearer responsibilities",
+        "Monthly operations review meetings established"
+      ],
+      issues: [
+        "Chad must avoid undermining Noah's authority with crew and clients",
+        "Noah's business degree now being applied to P&L and financial oversight",
+        "Written org chart and role descriptions needed to professionalise structure"
+      ]
+    },
+    biz: {
+      members: [
+        { name: "18 to 20 Crew Members", role: "Moderate growth under Noah's sales activity", dot: "#1D9E75" },
+        { name: "Contractors and agents", role: "Client base expanding under Noah", dot: "#888780" },
+        { name: "Outside advisor", role: "Quarterly governance support", dot: "#888780" }
+      ],
+      resp: [
+        "Maintaining quality standards as Noah takes on a larger client-facing role",
+        "Exploring diversification beyond real estate referral dependency",
+        "Preserving the Bruckner brand and reputation through the transition"
+      ],
+      issues: [
+        "Revenue is still dependent on personal relationships, now shifting to Noah",
+        "Growth must not outpace Noah's management capacity",
+        "Brand continuity requires deliberate client communication strategy"
+      ]
+    }
+  },
+  {
+    year: "2030",
+    fam: {
+      members: [
+        { name: "Chad Bruckner", role: "Patriarch, reserved advisory role", dot: "#E24B4A" },
+        { name: "Noah Bruckner", role: "Son, primary business leader", dot: "#378ADD" },
+        { name: "Mrs. Bruckner", role: "Wife, family support role", dot: "#8E44AD" }
+      ],
+      resp: [
+        "Chad formally steps back from daily involvement",
+        "Family council meetings established to separate family and business decisions",
+        "Preserving Chad's legacy and values within the business culture"
+      ],
+      issues: [
+        "Emotional milestone: Chad must accept Noah as the decision-maker",
+        "Risk of Chad re-entering decisions during conflicts or stress",
+        "Third-generation planning not yet relevant but worth acknowledging"
+      ]
+    },
+    own: {
+      members: [
+        { name: "Noah Bruckner", role: "Majority owner, approx. 51 to 75% equity", dot: "#378ADD" },
+        { name: "Chad Bruckner", role: "Minority stake retained for ongoing income", dot: "#E24B4A" }
+      ],
+      resp: [
+        "Noah formally holds majority control and strategic direction",
+        "Chad's minority stake provides retirement income stream",
+        "Buy-sell agreement governs any future full transfer"
+      ],
+      issues: [
+        "Chad retaining a stake may create tension if he disagrees with Noah's decisions",
+        "Clear governance needed to define when and how Chad's input is sought",
+        "Estate plan updated to reflect the new ownership structure"
+      ]
+    },
+    mgmt: {
+      members: [
+        { name: "Noah Bruckner", role: "CEO, full day-to-day leadership", dot: "#378ADD" },
+        { name: "Chad Bruckner", role: "Board advisor, strategic check-ins only", dot: "#E24B4A" },
+        { name: "4 Site Managers", role: "Formalised management layer", dot: "#1D9E75" }
+      ],
+      resp: [
+        "Noah runs all operations including estimates, payroll, and client relationships",
+        "Site managers handle crew coordination and on-site decisions independently",
+        "Advisory board recommended with 1 to 2 outside members added"
+      ],
+      issues: [
+        "Chad's advisory role must have clear limits to avoid conflict with Noah's authority",
+        "Management layer must be strong enough to reduce Noah's key-man dependency",
+        "Formal succession criteria should be documented as met"
+      ]
+    },
+    biz: {
+      members: [
+        { name: "20 to 25 Crew Members", role: "Expanded workforce under Noah", dot: "#1D9E75" },
+        { name: "Broader client base", role: "Diversified beyond real estate", dot: "#888780" },
+        { name: "Outside advisor", role: "Board-level involvement", dot: "#888780" }
+      ],
+      resp: [
+        "Sustaining quality and reputation through full leadership transition",
+        "Exploring commercial or multi-unit market expansion",
+        "Noah drafting a written 5-year business vision"
+      ],
+      issues: [
+        "Reputation built by Chad must now transfer to Noah in the market",
+        "S-Corp structure can support profit-sharing or employee bonus plans",
+        "Growth strategy must be deliberate to avoid overextension"
+      ]
+    }
+  },
+  {
+    year: "2033+",
+    fam: {
+      members: [
+        { name: "Noah Bruckner", role: "2nd generation patriarch of the business", dot: "#378ADD" },
+        { name: "Chad Bruckner", role: "Founder emeritus, legacy figure", dot: "#E24B4A" },
+        { name: "Noah's family", role: "Potential 3rd-generation pipeline", dot: "#888780" }
+      ],
+      resp: [
+        "Noah's own values and leadership style now define the business culture",
+        "Chad's legacy preserved through brand, reputation, and quality standard",
+        "Family employment policy essential if 3rd generation becomes relevant"
+      ],
+      issues: [
+        "Business culture must evolve with Noah while maintaining founding values",
+        "Risk of losing original identity if growth changes the nature of the work",
+        "No 3rd-generation plan exists yet, but governance foundations are in place"
+      ]
+    },
+    own: {
+      members: [
+        { name: "Noah Bruckner", role: "100% owner, full succession complete", dot: "#378ADD" },
+        { name: "Chad Bruckner", role: "Fully exited, retirement income secured", dot: "#E24B4A" }
+      ],
+      resp: [
+        "Noah holds complete ownership and is fully accountable for the business",
+        "Chad's buyout is complete, providing financial security in retirement",
+        "Documented governance provides foundation for any future 3rd-generation transfer"
+      ],
+      issues: [
+        "If Noah chooses not to continue, a written Plan B for sale must be executed",
+        "Valuation and sale process should be documented even if not anticipated",
+        "Long-term sustainability depends on governance structures put in place now"
+      ]
+    },
+    mgmt: {
+      members: [
+        { name: "Noah Bruckner", role: "CEO and owner, full leadership authority", dot: "#378ADD" },
+        { name: "4 to 5 Site Managers", role: "Professionalised management team", dot: "#1D9E75" },
+        { name: "Advisory board", role: "1 to 2 independent outside advisors", dot: "#888780" }
+      ],
+      resp: [
+        "Fully professionalised governance structure in place",
+        "Quarterly board and manager meetings institutionalised",
+        "Org chart, roles, and policies fully documented and maintained"
+      ],
+      issues: [
+        "Noah must plan his own eventual exit to avoid repeating the governance gaps of the first generation",
+        "Advisory board should challenge growth decisions and hold Noah accountable",
+        "Management depth must be sufficient to run independently of any single person"
+      ]
+    },
+    biz: {
+      members: [
+        { name: "25+ Crew Members", role: "Mature, structured workforce", dot: "#1D9E75" },
+        { name: "Diversified clients", role: "Residential and potential commercial", dot: "#888780" },
+        { name: "Bruckner brand", role: "30+ year reputation in Northern California", dot: "#888780" }
+      ],
+      resp: [
+        "Sustaining the quality standard that built the Bruckner reputation",
+        "Managing a professionalised crew structure across multiple projects",
+        "Continuing to grow through referrals while exploring new markets"
+      ],
+      issues: [
+        "Word-of-mouth reputation must be actively maintained, not taken for granted",
+        "Any market expansion must preserve the quality and niche positioning",
+        "Plan B (sale of business) should be documented in case succession does not continue"
+      ]
+    }
+  }
+];
+
+function renderMembers(id, members) {
+  document.getElementById(id).innerHTML = members.map(m => `
+    <div class="member">
+      <div class="dot" style="background:${m.dot}"></div>
+      <div>
+        <div class="member-name">${m.name}</div>
+        <div class="member-role">${m.role}</div>
+      </div>
+    </div>`).join('');
+}
+
+function renderNotes(id, notes) {
+  document.getElementById(id).innerHTML = notes.map(n => `<div class="note">${n}</div>`).join('');
+}
+
+function render(idx) {
+  const s = STAGES[idx];
+  document.getElementById('yr-label').textContent = s.year;
+  ['fam','own','mgmt','biz'].forEach(r => {
+    renderMembers(`${r}-members`, s[r].members);
+    renderNotes(`${r}-resp`, s[r].resp);
+    renderNotes(`${r}-issues`, s[r].issues);
+  });
+}
+
+function toggleRoom(key) {
+  const el = document.getElementById('room-' + key);
+  el.classList.toggle('expanded');
+}
+
+document.getElementById('yr-slider').addEventListener('input', e => render(parseInt(e.target.value)));
+render(0);
+</script>
+
+</body>
+</html>
